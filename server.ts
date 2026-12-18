@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { chainEngine } from './server/chain.ts';
-import { validateSelfaAddress } from './server/crypto.ts';
+import { validateQselfAddress } from './server/crypto.ts';
 
 async function startServer() {
   const app = express();
@@ -14,7 +14,7 @@ async function startServer() {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, protocol: 'SelfA', timestamp: Date.now() });
+    res.json({ ok: true, protocol: 'Qself', timestamp: Date.now() });
   });
 
   app.get('/api/chain', (_req, res) => {
@@ -29,7 +29,7 @@ async function startServer() {
         addressType:
           addressType === 'stealth-vault' || addressType === 'threshold-multisig'
             ? addressType
-            : 'quantum-hybrid',
+            : 'pure-quantum',
         fundFromFaucet: Boolean(fundFromFaucet),
       });
       res.status(201).json({ ...result, snapshot: chainEngine.getSnapshot() });
@@ -57,7 +57,7 @@ async function startServer() {
   });
 
   app.post('/api/address/validate', (req, res) => {
-    const result = validateSelfaAddress(String(req.body?.address ?? ''));
+    const result = validateQselfAddress(String(req.body?.address ?? ''));
     res.json(result);
   });
 
@@ -102,7 +102,7 @@ async function startServer() {
 
   app.post('/api/blocks/mine', (req, res) => {
     try {
-      const block = chainEngine.mineBlock(req.body?.minerWalletId);
+      const block = chainEngine.mineBlock(req.body?.minerWalletId, req.body?.difficultyBits);
       res.status(201).json({ block, snapshot: chainEngine.getSnapshot() });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Block mining failed' });
@@ -147,7 +147,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`SelfA Protocol Node listening on http://0.0.0.0:${port}`);
+    console.log(`Qself Pure-Quantum Node listening on http://0.0.0.0:${port}`);
   });
 }
 

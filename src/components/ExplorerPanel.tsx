@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Search } from 'lucide-react';
-import type { ChainSnapshot, SelfaBlock, SelfaTransaction } from '../../shared/selfa';
-import { formatBytes, formatSlfa, formatTimeAgo, truncateMiddle } from '../utils/format';
+import type { ChainSnapshot, QselfBlock, QselfTransaction } from '../../shared/qself';
+import { formatBytes, formatQslf, formatTimeAgo, truncateMiddle } from '../utils/format';
 
 interface ExplorerPanelProps {
   snapshot: ChainSnapshot;
@@ -12,7 +12,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
   const [selectedBlockHeight, setSelectedBlockHeight] = useState<number>(
     snapshot.blocks[0]?.height ?? 0
   );
-  const [selectedTx, setSelectedTx] = useState<SelfaTransaction | null>(
+  const [selectedTx, setSelectedTx] = useState<QselfTransaction | null>(
     snapshot.blocks[0]?.transactions[0] ?? snapshot.mempool[0] ?? null
   );
 
@@ -35,12 +35,11 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
       .slice(0, 40);
   }, [allTransactions, query]);
 
-  const selectedBlock: SelfaBlock | undefined =
+  const selectedBlock: QselfBlock | undefined =
     snapshot.blocks.find((b) => b.height === selectedBlockHeight) ?? snapshot.blocks[0];
 
   return (
     <div className="space-y-8">
-      {/* Search Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 min-w-[260px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -48,7 +47,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by transaction ID, slfa1 address, stealth address, or memo..."
+            placeholder="Search by transaction ID, qslf1 address, stealth address, or memo..."
             className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"
           />
         </div>
@@ -57,7 +56,6 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
         </div>
       </div>
 
-      {/* Blocks List & Selected Block Details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200">
@@ -101,18 +99,19 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                   Mined {new Date(selectedBlock.timestamp).toLocaleString()} · Nonce{' '}
-                  {selectedBlock.nonce}
+                  {selectedBlock.nonce} · {selectedBlock.hashAttempts.toLocaleString()} SHA3-256
+                  attempts ({selectedBlock.miningDurationMs} ms)
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Batch Root Verified</span>
+                <span>qPoW + STARK Verified</span>
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <span className="text-slate-500">Block Hash</span>
+                <span className="text-slate-500">Quantum PoW Block Hash (SHA3-256)</span>
                 <p className="font-mono text-slate-900 break-all mt-0.5">{selectedBlock.hash}</p>
               </div>
               <div>
@@ -122,15 +121,15 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
                 </p>
               </div>
               <div>
-                <span className="text-slate-500">Miner Validator Address</span>
+                <span className="text-slate-500">Miner Address</span>
                 <p className="font-mono text-slate-900 break-all mt-0.5">
                   {selectedBlock.minerAddress}
                 </p>
               </div>
               <div>
-                <span className="text-slate-500">Reward + Fees</span>
+                <span className="text-slate-500">Block Reward + Fees</span>
                 <p className="font-mono font-semibold tabular-nums text-slate-900 mt-0.5">
-                  {selectedBlock.blockReward} SLFA + {selectedBlock.totalFees} SLFA
+                  {selectedBlock.blockReward} QSLF + {selectedBlock.totalFees} QSLF
                 </p>
               </div>
               <div className="sm:col-span-2">
@@ -146,7 +145,6 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
         )}
       </div>
 
-      {/* Transaction Table & Deep Cryptographic Proof Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200">
@@ -196,7 +194,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
                           {truncateMiddle(tx.toAddress, 10, 5)}
                         </td>
                         <td className="py-2 px-4 text-right font-mono font-semibold tabular-nums text-slate-900">
-                          {formatSlfa(tx.amount)}
+                          {formatQslf(tx.amount)}
                         </td>
                       </tr>
                     );
@@ -209,12 +207,18 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
 
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
           <h3 className="text-base font-semibold text-slate-900 border-b border-slate-200 pb-3">
-            Dual-Proof Cryptographic Inspector
+            Pure-Quantum Proof Inspector
           </h3>
           {!selectedTx ? (
             <p className="text-sm text-slate-500">Select a transaction row to inspect its proofs.</p>
           ) : (
             <div className="space-y-3 text-xs">
+              <div>
+                <span className="text-slate-500">Algorithm Suite</span>
+                <p className="font-mono font-semibold text-slate-900 mt-0.5">
+                  {selectedTx.quantumProof.algorithm}
+                </p>
+              </div>
               <div>
                 <span className="text-slate-500">Transaction Hash (SHA3-256)</span>
                 <p className="font-mono text-slate-900 break-all mt-0.5">{selectedTx.txId}</p>
@@ -223,12 +227,6 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
                 <span className="text-slate-500">Canonical Payload Digest (SHA3-512)</span>
                 <p className="font-mono text-slate-900 break-all mt-0.5">
                   {selectedTx.payloadDigest}
-                </p>
-              </div>
-              <div>
-                <span className="text-slate-500">Classical Ed25519 Signature</span>
-                <p className="font-mono text-slate-900 break-all mt-0.5">
-                  {selectedTx.classicalProof.signatureHex}
                 </p>
               </div>
               <div>
@@ -241,6 +239,14 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({ snapshot }) => {
                 <span className="text-slate-500">Module-LWE Lattice Challenge Response</span>
                 <p className="font-mono text-slate-900 break-all mt-0.5">
                   {selectedTx.quantumProof.latticeChallengeResponse}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">
+                  WOTS+ Signature Chain Sample (Segment 1 of 16)
+                </span>
+                <p className="font-mono text-slate-900 break-all mt-0.5">
+                  {selectedTx.quantumProof.wotsSignatureSegments[0]}
                 </p>
               </div>
               {selectedTx.stealthEphemeralTag && (

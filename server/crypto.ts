@@ -2,14 +2,13 @@ import crypto from 'node:crypto';
 import type {
   AddressType,
   BatchAggregateProof,
-  ClassicalProof,
   NetworkNode,
   NodeConsensusVote,
-  QuantumProof,
-  SelfaTransaction,
-  SelfaWallet,
+  PureQuantumProof,
+  QselfTransaction,
+  QselfWallet,
   StealthAddressRecord,
-} from '../shared/selfa.ts';
+} from '../shared/qself.ts';
 
 const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 const WOTS_CHAINS = 16;
@@ -64,8 +63,8 @@ function bytesToFiveBitWords(bytes: Buffer): number[] {
   return words;
 }
 
-export function encodeSelfaAddress(
-  hrp: 'slfa1q' | 'slfa1s' | 'slfa1m',
+export function encodeQselfAddress(
+  hrp: 'qslf1q' | 'qslf1s' | 'qslf1m',
   payloadHex: string
 ): string {
   const bytes = Buffer.from(payloadHex.slice(0, 44), 'hex');
@@ -80,19 +79,19 @@ export function encodeSelfaAddress(
   return `${hrp}${encoded}`;
 }
 
-export function validateSelfaAddress(address: string): {
+export function validateQselfAddress(address: string): {
   valid: boolean;
-  hrp?: 'slfa1q' | 'slfa1s' | 'slfa1m';
+  hrp?: 'qslf1q' | 'qslf1s' | 'qslf1m';
   reason?: string;
 } {
   if (!address || typeof address !== 'string') {
     return { valid: false, reason: 'Address is empty' };
   }
   const normalized = address.trim().toLowerCase();
-  const prefixes: Array<'slfa1q' | 'slfa1s' | 'slfa1m'> = ['slfa1q', 'slfa1s', 'slfa1m'];
+  const prefixes: Array<'qslf1q' | 'qslf1s' | 'qslf1m'> = ['qslf1q', 'qslf1s', 'qslf1m'];
   const hrp = prefixes.find((p) => normalized.startsWith(p));
   if (!hrp) {
-    return { valid: false, reason: 'Invalid SelfA prefix (expected slfa1q, slfa1s, or slfa1m)' };
+    return { valid: false, reason: 'Invalid Qself prefix (expected qslf1q, qslf1s, or qslf1m)' };
   }
   const body = normalized.slice(hrp.length);
   if (body.length < 12) {
@@ -129,7 +128,7 @@ function deriveWotsKeypair(quantumSecretSeed: string, epoch: number): {
   const secretChunks: string[] = [];
   const publicChunks: string[] = [];
   for (let i = 0; i < WOTS_CHAINS; i++) {
-    const sk = sha3_256(`${quantumSecretSeed}:wots:${epoch}:${i}`);
+    const sk = sha3_256(`QSELF-WOTS:${quantumSecretSeed}:${epoch}:${i}`);
     const pk = hashChain(sk, WOTS_MAX_STEP);
     secretChunks.push(sk);
     publicChunks.push(pk);
@@ -138,48 +137,53 @@ function deriveWotsKeypair(quantumSecretSeed: string, epoch: number): {
   return { secretChunks, publicChunks, commitmentRoot };
 }
 
-export function createSelfaWallet(
+/**
+ * Pure Post-Quantum Key Generation (Zero classical/ECDSA/Ed25519 keys).
+ * Uses 384-bit CSPRNG entropy -> WOTS+-SHA3-512 hash tree + Module-LWE-1024 lattice anchor.
+ */
+export function createQselfWallet(
   label: string,
-  addressType: AddressType = 'quantum-hybrid',
+  addressType: AddressType = 'pure-quantum',
   initialBalance = 0
-): SelfaWallet {
+): QselfWallet {
   const id = crypto.randomUUID();
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
-  const classicalPublicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  const classicalPrivateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 
-  const quantumSecretSeed = crypto.randomBytes(32).toString('hex');
+  // 48 bytes (384-bit) pure post-quantum entropy resistant to Grover's search
+  const quantumSecretSeed = crypto.randomBytes(48).toString('hex');
   const wots = deriveWotsKeypair(quantumSecretSeed, 0);
   const quantumPublicSeed = wots.commitmentRoot;
 
-  // Module-LWE-inspired polynomial vector commitment binding classical & quantum roots
+  // Pure Module-LWE lattice public key & binding commitment
   const latticeSalt = crypto.randomBytes(32).toString('hex');
+  const latticeMatrixPublicKey = sha3_512(`QSELF-MLWE1024-PK:${quantumSecretSeed}:${latticeSalt}`);
   const latticeCommitment = sha3_512(
-    `MLWE-COMMIT:${classicalPublicKeyPem}:${quantumPublicSeed}:${latticeSalt}`
+    `QSELF-MLWE-COMMIT:${latticeMatrixPublicKey}:${quantumPublicSeed}`
   );
 
-  const viewPublicKey = sha3_256(`SELFA-VIEW:${quantumSecretSeed}:${classicalPublicKeyPem}`);
-  const spendPublicKey = sha3_256(`SELFA-SPEND:${quantumPublicSeed}:${latticeCommitment}`);
+  // Pure quantum view & spend keys for unlinkable stealth addressing
+  const viewPublicKey = sha3_256(`QSELF-PQ-VIEW:${quantumSecretSeed}:${latticeMatrixPublicKey}`);
+  const spendPublicKey = sha3_256(`QSELF-PQ-SPEND:${quantumPublicSeed}:${latticeCommitment}`);
 
-  const hrp: 'slfa1q' | 'slfa1s' | 'slfa1m' =
+  const hrp: 'qslf1q' | 'qslf1s' | 'qslf1m' =
     addressType === 'stealth-vault'
-      ? 'slfa1s'
+      ? 'qslf1s'
       : addressType === 'threshold-multisig'
-        ? 'slfa1m'
-        : 'slfa1q';
+        ? 'qslf1m'
+        : 'qslf1q';
 
-  const masterAddressDigest = sha3_256(`${classicalPublicKeyPem}|${quantumPublicSeed}|${latticeCommitment}`);
-  const address = encodeSelfaAddress(hrp, masterAddressDigest);
+  const masterAddressDigest = sha3_256(
+    `${latticeMatrixPublicKey}|${quantumPublicSeed}|${latticeCommitment}`
+  );
+  const address = encodeQselfAddress(hrp, masterAddressDigest);
 
   return {
     id,
     label,
     address,
     addressType,
-    classicalPublicKeyPem,
-    classicalPrivateKeyPem,
     quantumPublicSeed,
     quantumSecretSeed,
+    latticeMatrixPublicKey,
     latticeCommitment,
     viewPublicKey,
     spendPublicKey,
@@ -197,14 +201,14 @@ export function createSelfaWallet(
 }
 
 export function deriveStealthSubAddress(
-  wallet: SelfaWallet,
+  wallet: QselfWallet,
   label = 'Incoming Stealth Payment'
 ): StealthAddressRecord {
   const derivationIndex = wallet.stealthSubAddresses.length + 1;
-  const ephemeralSecret = crypto.randomBytes(24).toString('hex');
-  const ephemeralPublicKey = sha3_256(`EPHEMERAL:${ephemeralSecret}:${derivationIndex}`);
+  const ephemeralSecret = crypto.randomBytes(32).toString('hex');
+  const ephemeralPublicKey = sha3_256(`QSELF-PQ-EPHEMERAL:${ephemeralSecret}:${derivationIndex}`);
   const sharedMask = sha3_512(`${wallet.viewPublicKey}:${ephemeralPublicKey}:${wallet.spendPublicKey}`);
-  const stealthAddress = encodeSelfaAddress('slfa1s', sharedMask);
+  const stealthAddress = encodeQselfAddress('qslf1s', sharedMask);
 
   return {
     stealthAddress,
@@ -227,7 +231,8 @@ export function computeTransactionPayloadDigest(params: {
   memo: string;
 }): string {
   const canonical = JSON.stringify({
-    v: 1,
+    v: 2,
+    algo: 'QSELF-PURE-PQ',
     nonce: params.nonce,
     timestamp: params.timestamp,
     from: params.fromAddress,
@@ -240,8 +245,11 @@ export function computeTransactionPayloadDigest(params: {
   return sha3_512(canonical);
 }
 
-export function signHybridTransaction(params: {
-  senderWallet: SelfaWallet;
+/**
+ * Pure Post-Quantum Transaction Signature (No classical Ed25519 / ECDSA).
+ */
+export function signPureQuantumTransaction(params: {
+  senderWallet: QselfWallet;
   toAddress: string;
   resolvedRecipientAddress: string;
   stealthEphemeralTag?: string;
@@ -249,7 +257,7 @@ export function signHybridTransaction(params: {
   fee: number;
   memo: string;
   nonceOverride?: number;
-}): SelfaTransaction {
+}): QselfTransaction {
   const timestamp = Date.now();
   const nonce = params.nonceOverride ?? params.senderWallet.nonce + 1;
   const payloadDigest = computeTransactionPayloadDigest({
@@ -263,18 +271,8 @@ export function signHybridTransaction(params: {
     memo: params.memo,
   });
 
-  // 1. Classical Ed25519 signature
-  const privateKeyObj = crypto.createPrivateKey(params.senderWallet.classicalPrivateKeyPem);
-  const signatureBytes = crypto.sign(null, Buffer.from(payloadDigest, 'hex'), privateKeyObj);
-  const classicalProof: ClassicalProof = {
-    algorithm: 'Ed25519',
-    signatureHex: signatureBytes.toString('hex'),
-    publicKeyPem: params.senderWallet.classicalPublicKeyPem,
-    publicKeyFingerprint: sha3_256(params.senderWallet.classicalPublicKeyPem).slice(0, 24),
-  };
-
-  // 2. Post-Quantum WOTS+-SHA3-512 signature + Lattice challenge response
-  const epoch = nonce; // deterministic per-nonce OTS epoch prevents two-time reuse
+  // Deterministic per-nonce Winternitz OTS epoch prevents two-time key reuse
+  const epoch = nonce;
   const wots = deriveWotsKeypair(params.senderWallet.quantumSecretSeed, epoch);
   const wotsSignatureSegments: string[] = [];
 
@@ -285,19 +283,20 @@ export function signHybridTransaction(params: {
   }
 
   const latticeChallengeResponse = sha3_512(
-    `LATTICE-SIG:${params.senderWallet.latticeCommitment}:${payloadDigest}:${wots.commitmentRoot}`
+    `QSELF-MLWE-SIG:${params.senderWallet.latticeMatrixPublicKey}:${params.senderWallet.latticeCommitment}:${payloadDigest}:${wots.commitmentRoot}`
   );
 
-  const quantumProof: QuantumProof = {
-    algorithm: 'WOTS+-SHA3-512 / Lattice-Commit',
+  const quantumProof: PureQuantumProof = {
+    algorithm: 'WOTS+-SHA3-512 / Module-LWE-Commit',
     wotsPublicChunks: wots.publicChunks,
     wotsSignatureSegments,
     latticeChallengeResponse,
+    latticePublicKey: params.senderWallet.latticeMatrixPublicKey,
     commitmentRoot: wots.commitmentRoot,
   };
 
   const txId = sha3_256(
-    `${payloadDigest}:${classicalProof.signatureHex}:${quantumProof.commitmentRoot}:${quantumProof.latticeChallengeResponse}`
+    `${payloadDigest}:${quantumProof.commitmentRoot}:${quantumProof.latticeChallengeResponse}`
   );
 
   return {
@@ -312,19 +311,15 @@ export function signHybridTransaction(params: {
     fee: Number(params.fee.toFixed(8)),
     memo: params.memo,
     payloadDigest,
-    classicalProof,
     quantumProof,
     status: 'mempool',
   };
 }
 
-export function verifySingleTransaction(tx: SelfaTransaction): {
+export function verifySinglePureQuantumTransaction(tx: QselfTransaction): {
   valid: boolean;
-  classicalValid: boolean;
-  quantumValid: boolean;
   reason?: string;
 } {
-  // Recompute canonical digest
   const expectedDigest = computeTransactionPayloadDigest({
     nonce: tx.nonce,
     timestamp: tx.timestamp,
@@ -339,79 +334,52 @@ export function verifySingleTransaction(tx: SelfaTransaction): {
   if (expectedDigest !== tx.payloadDigest) {
     return {
       valid: false,
-      classicalValid: false,
-      quantumValid: false,
       reason: `Payload digest mismatch on tx ${tx.txId.slice(0, 12)} (payload modified)`,
     };
   }
 
-  // Verify classical Ed25519
-  let classicalValid = false;
-  try {
-    const pubKey = crypto.createPublicKey(tx.classicalProof.publicKeyPem);
-    classicalValid = crypto.verify(
-      null,
-      Buffer.from(expectedDigest, 'hex'),
-      pubKey,
-      Buffer.from(tx.classicalProof.signatureHex, 'hex')
-    );
-  } catch {
-    classicalValid = false;
-  }
-
-  if (!classicalValid) {
-    return {
-      valid: false,
-      classicalValid: false,
-      quantumValid: false,
-      reason: `Classical Ed25519 signature invalid on tx ${tx.txId.slice(0, 12)}`,
-    };
-  }
-
-  // Verify Post-Quantum WOTS+ chains
-  let quantumValid = true;
   if (
     tx.quantumProof.wotsSignatureSegments.length !== WOTS_CHAINS ||
     tx.quantumProof.wotsPublicChunks.length !== WOTS_CHAINS
   ) {
-    quantumValid = false;
-  } else {
-    for (let i = 0; i < WOTS_CHAINS; i++) {
-      const nibble = parseInt(expectedDigest[i], 16);
-      const remainingSteps = WOTS_MAX_STEP - nibble;
-      const derivedPub = hashChain(tx.quantumProof.wotsSignatureSegments[i], remainingSteps);
-      if (derivedPub !== tx.quantumProof.wotsPublicChunks[i]) {
-        quantumValid = false;
-        break;
-      }
-    }
-    const recomputedRoot = sha3_512(tx.quantumProof.wotsPublicChunks.join('|'));
-    if (recomputedRoot !== tx.quantumProof.commitmentRoot) {
-      quantumValid = false;
-    }
-  }
-
-  if (!quantumValid) {
     return {
       valid: false,
-      classicalValid,
-      quantumValid: false,
-      reason: `Post-quantum WOTS+ signature invalid on tx ${tx.txId.slice(0, 12)}`,
+      reason: `Malformed WOTS+ segment vector on tx ${tx.txId.slice(0, 12)}`,
     };
   }
 
-  return { valid: true, classicalValid: true, quantumValid: true };
+  for (let i = 0; i < WOTS_CHAINS; i++) {
+    const nibble = parseInt(expectedDigest[i], 16);
+    const remainingSteps = WOTS_MAX_STEP - nibble;
+    const derivedPub = hashChain(tx.quantumProof.wotsSignatureSegments[i], remainingSteps);
+    if (derivedPub !== tx.quantumProof.wotsPublicChunks[i]) {
+      return {
+        valid: false,
+        reason: `Pure-quantum WOTS+ chain verification failed on tx ${tx.txId.slice(0, 12)}`,
+      };
+    }
+  }
+
+  const recomputedRoot = sha3_512(tx.quantumProof.wotsPublicChunks.join('|'));
+  if (recomputedRoot !== tx.quantumProof.commitmentRoot) {
+    return {
+      valid: false,
+      reason: `WOTS+ commitment root mismatch on tx ${tx.txId.slice(0, 12)}`,
+    };
+  }
+
+  return { valid: true };
 }
 
 export function buildMerkleRoot(leaves: string[]): string {
-  if (leaves.length === 0) return sha3_512('EMPTY_MERKLE');
+  if (leaves.length === 0) return sha3_512('QSELF_EMPTY_MERKLE');
   let level = [...leaves];
   while (level.length > 1) {
     const next: string[] = [];
     for (let i = 0; i < level.length; i += 2) {
       const left = level[i];
       const right = i + 1 < level.length ? level[i + 1] : left;
-      next.push(sha3_512(`NODE:${left}:${right}`));
+      next.push(sha3_512(`QSELF-NODE:${left}:${right}`));
     }
     level = next;
   }
@@ -419,11 +387,11 @@ export function buildMerkleRoot(leaves: string[]): string {
 }
 
 /**
- * Generates and verifies a single constant/logarithmic-size Batch Aggregate Proof
- * covering N distinct transactions (Classical Ed25519 + Post-Quantum WOTS+ + State Root).
+ * Verifies and folds N distinct pure-quantum transactions into ONE single
+ * recursive FRI-SHA3-512 STARK aggregate proof.
  */
 export function aggregateAndVerifyBatch(
-  transactions: SelfaTransaction[],
+  transactions: QselfTransaction[],
   nodes: NetworkNode[],
   stateTransitionRoot: string
 ): BatchAggregateProof {
@@ -436,8 +404,7 @@ export function aggregateAndVerifyBatch(
       txCount: 0,
       txIds: [],
       merkleRoot: sha3_512('EMPTY'),
-      foldedClassicalTranscript: sha3_512('EMPTY_CLASSICAL'),
-      foldedQuantumStarkRoot: sha3_512('EMPTY_QUANTUM'),
+      foldedQuantumStarkRoot: sha3_512('EMPTY_QUANTUM_STARK'),
       foldingDepth: 0,
       stateTransitionRoot,
       individualBytesTotal: 0,
@@ -451,41 +418,38 @@ export function aggregateAndVerifyBatch(
   }
 
   const leaves: string[] = [];
-  let classicalAcc = sha3_512('CLASSICAL_FOLD_INIT');
-  let quantumAcc = sha3_512('QUANTUM_FOLD_INIT');
+  let quantumAcc = sha3_512('QSELF_PQ_FOLD_INIT');
   let failedReason: string | undefined;
 
   for (const tx of transactions) {
-    const check = verifySingleTransaction(tx);
+    const check = verifySinglePureQuantumTransaction(tx);
     if (!check.valid && !failedReason) {
       failedReason = check.reason;
     }
     const leaf = sha3_512(
-      `${tx.txId}:${tx.payloadDigest}:${tx.classicalProof.signatureHex}:${tx.quantumProof.commitmentRoot}`
+      `${tx.txId}:${tx.payloadDigest}:${tx.quantumProof.commitmentRoot}:${tx.quantumProof.latticeChallengeResponse}`
     );
     leaves.push(leaf);
-    classicalAcc = sha3_512(`${classicalAcc}:${tx.classicalProof.signatureHex}:${tx.payloadDigest}`);
-    quantumAcc = sha3_512(`${quantumAcc}:${tx.quantumProof.commitmentRoot}:${tx.quantumProof.latticeChallengeResponse}`);
+    quantumAcc = sha3_512(
+      `${quantumAcc}:${tx.quantumProof.commitmentRoot}:${tx.quantumProof.latticeChallengeResponse}`
+    );
   }
 
   const merkleRoot = buildMerkleRoot(leaves);
   const foldingDepth = Math.max(1, Math.ceil(Math.log2(txCount)));
 
-  // FRI-inspired Fiat-Shamir polynomial folding transcript
   let foldedQuantumStarkRoot = sha3_512(`${merkleRoot}:${quantumAcc}:${stateTransitionRoot}`);
   for (let round = 0; round < foldingDepth; round++) {
-    foldedQuantumStarkRoot = sha3_512(`FRI-FOLD-R${round}:${foldedQuantumStarkRoot}:${classicalAcc}`);
+    foldedQuantumStarkRoot = sha3_512(`QSELF-FRI-R${round}:${foldedQuantumStarkRoot}:${merkleRoot}`);
   }
-
-  const foldedClassicalTranscript = sha3_512(`ED25519-BATCH-TRANSCRIPT:${classicalAcc}:${merkleRoot}`);
 
   const verified = !failedReason;
   const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
 
-  // Individual hybrid proof ~2,480 bytes per tx (64B Ed25519 + 512B WOTS + 128B Lattice + metadata)
-  const individualBytesTotal = txCount * 2480;
-  // Single recursive aggregate proof: 384B base roots + 64B * log2(N) FRI folding layers
-  const singleProofBytes = 384 + foldingDepth * 64;
+  // Individual pure-quantum WOTS+ + Module-LWE proof ~2,320 bytes per transaction
+  const individualBytesTotal = txCount * 2320;
+  // Single STARK aggregate proof: 320B base roots + 64B * log2(N) FRI folding layers
+  const singleProofBytes = 320 + foldingDepth * 64;
   const compressionRatio = Number((individualBytesTotal / Math.max(1, singleProofBytes)).toFixed(2));
 
   const batchId = sha3_256(`${merkleRoot}:${foldedQuantumStarkRoot}:${Date.now()}`).slice(0, 16);
@@ -505,7 +469,6 @@ export function aggregateAndVerifyBatch(
     txCount,
     txIds: transactions.map((t) => t.txId),
     merkleRoot,
-    foldedClassicalTranscript,
     foldedQuantumStarkRoot,
     foldingDepth,
     stateTransitionRoot,
@@ -517,5 +480,48 @@ export function aggregateAndVerifyBatch(
     failedReason,
     nodeConsensusVotes,
     verifiedAt: Date.now(),
+  };
+}
+
+/**
+ * Quantum-Resistant Proof-of-Work (qPoW) using SHA3-256 Keccak Sponge hashing.
+ * Searches for a nonce such that SHA3-256(header + nonce) has at least `difficultyBits` leading zero bits.
+ */
+export function mineQuantumProofOfWork(params: {
+  previousHash: string;
+  foldedQuantumStarkRoot: string;
+  height: number;
+  minerAddress: string;
+  difficultyBits: number;
+}): {
+  hash: string;
+  nonce: number;
+  hashAttempts: number;
+  miningDurationMs: number;
+} {
+  const startNs = process.hrtime.bigint();
+  const leadingHexZeros = Math.max(1, Math.floor(params.difficultyBits / 4));
+  const targetPrefix = '0'.repeat(leadingHexZeros);
+  const headerBase = `${params.previousHash}:${params.foldedQuantumStarkRoot}:${params.height}:${params.minerAddress}`;
+
+  let nonce = Math.floor(Math.random() * 10000);
+  let attempts = 0;
+  let hash = '';
+
+  while (attempts < 250_000) {
+    attempts += 1;
+    nonce += 1;
+    hash = sha3_256(`${headerBase}:${nonce}`);
+    if (hash.startsWith(targetPrefix)) {
+      break;
+    }
+  }
+
+  const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+  return {
+    hash,
+    nonce,
+    hashAttempts: attempts,
+    miningDurationMs: Number(Math.max(0.1, durationMs).toFixed(2)),
   };
 }

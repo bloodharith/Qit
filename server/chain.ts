@@ -7,36 +7,38 @@ import type {
   NetworkNode,
   ProtocolMetrics,
   PublicWalletSummary,
-  SelfaBlock,
-  SelfaTransaction,
-  SelfaWallet,
+  QselfBlock,
+  QselfTransaction,
+  QselfWallet,
   StealthAddressRecord,
   WalletSecurityPolicy,
-} from '../shared/selfa.ts';
+} from '../shared/qself.ts';
 import {
   aggregateAndVerifyBatch,
-  createSelfaWallet,
+  createQselfWallet,
   deriveStealthSubAddress,
+  mineQuantumProofOfWork,
   sha3_256,
   sha3_512,
-  signHybridTransaction,
-  validateSelfaAddress,
+  signPureQuantumTransaction,
+  validateQselfAddress,
 } from './crypto.ts';
 
-const CHAIN_FILE = path.resolve(process.cwd(), '.selfa-chain.json');
+const CHAIN_FILE = path.resolve(process.cwd(), '.qself-chain.json');
 const MAX_SUPPLY = 21_000_000;
 const INITIAL_BLOCK_REWARD = 50;
 const HALVING_INTERVAL = 210_000;
+const DEFAULT_DIFFICULTY_BITS = 12; // 3 leading hex zeros in SHA3-256
 
 interface PersistedState {
-  wallets: SelfaWallet[];
-  mempool: SelfaTransaction[];
-  blocks: SelfaBlock[];
+  wallets: QselfWallet[];
+  mempool: QselfTransaction[];
+  blocks: QselfBlock[];
   nodes: NetworkNode[];
   lastBatchProof: BatchAggregateProof | null;
 }
 
-class SelfaChainEngine {
+class QselfChainEngine {
   private state: PersistedState;
 
   constructor() {
@@ -44,12 +46,11 @@ class SelfaChainEngine {
   }
 
   private createGenesisState(): PersistedState {
-    const treasury = createSelfaWallet('Genesis Treasury', 'quantum-hybrid', 12500);
-    const validatorPool = createSelfaWallet('Validator Reserve', 'threshold-multisig', 8400);
-    const stealthVault = createSelfaWallet('Stealth Cold Vault', 'stealth-vault', 4200);
-    const faucet = createSelfaWallet('Protocol Faucet', 'quantum-hybrid', 25000);
+    const treasury = createQselfWallet('Genesis Treasury', 'pure-quantum', 12500);
+    const validatorPool = createQselfWallet('Validator Reserve', 'threshold-multisig', 8400);
+    const stealthVault = createQselfWallet('Stealth Cold Vault', 'stealth-vault', 4200);
+    const faucet = createQselfWallet('Protocol Faucet', 'pure-quantum', 25000);
 
-    // Pre-derive one stealth sub-address on Stealth Cold Vault for immediate privacy testing
     const initialStealth = deriveStealthSubAddress(stealthVault, 'Settlement Channel #1');
     stealthVault.stealthSubAddresses.push(initialStealth);
 
@@ -106,10 +107,10 @@ class SelfaChainEngine {
       },
     ];
 
-    const genesisProof = aggregateAndVerifyBatch([], nodes, sha3_512('GENESIS_STATE'));
-    const genesisBlock: SelfaBlock = {
+    const genesisProof = aggregateAndVerifyBatch([], nodes, sha3_512('QSELF_GENESIS_STATE'));
+    const genesisBlock: QselfBlock = {
       height: 0,
-      hash: sha3_256('SELFA_GENESIS_2026_QUANTUM_HYBRID'),
+      hash: sha3_256('QSELF_GENESIS_2026_PURE_QUANTUM'),
       previousHash: '0'.repeat(64),
       timestamp: Date.now() - 120_000,
       minerAddress: treasury.address,
@@ -117,12 +118,13 @@ class SelfaChainEngine {
       totalFees: 0,
       transactions: [],
       batchProof: genesisProof,
-      difficultyBits: 18,
+      difficultyBits: DEFAULT_DIFFICULTY_BITS,
       nonce: 104729,
+      hashAttempts: 1,
+      miningDurationMs: 0.1,
     };
 
-    // Block 1 with 3 real hybrid transactions
-    const tx1 = signHybridTransaction({
+    const tx1 = signPureQuantumTransaction({
       senderWallet: treasury,
       toAddress: validatorPool.address,
       resolvedRecipientAddress: validatorPool.address,
@@ -136,7 +138,7 @@ class SelfaChainEngine {
     tx1.status = 'confirmed';
     tx1.blockHeight = 1;
 
-    const tx2 = signHybridTransaction({
+    const tx2 = signPureQuantumTransaction({
       senderWallet: faucet,
       toAddress: initialStealth.stealthAddress,
       resolvedRecipientAddress: stealthVault.address,
@@ -152,7 +154,7 @@ class SelfaChainEngine {
     tx2.status = 'confirmed';
     tx2.blockHeight = 1;
 
-    const tx3 = signHybridTransaction({
+    const tx3 = signPureQuantumTransaction({
       senderWallet: validatorPool,
       toAddress: treasury.address,
       resolvedRecipientAddress: treasury.address,
@@ -175,9 +177,17 @@ class SelfaChainEngine {
     const block1Reward = INITIAL_BLOCK_REWARD;
     validatorPool.balance = Number((validatorPool.balance + block1Reward + block1Fees).toFixed(8));
 
-    const block1: SelfaBlock = {
+    const pow1 = mineQuantumProofOfWork({
+      previousHash: genesisBlock.hash,
+      foldedQuantumStarkRoot: block1Proof.foldedQuantumStarkRoot,
       height: 1,
-      hash: sha3_256(`${genesisBlock.hash}:${block1Proof.foldedQuantumStarkRoot}:1`),
+      minerAddress: validatorPool.address,
+      difficultyBits: DEFAULT_DIFFICULTY_BITS,
+    });
+
+    const block1: QselfBlock = {
+      height: 1,
+      hash: pow1.hash,
       previousHash: genesisBlock.hash,
       timestamp: Date.now() - 35_000,
       minerAddress: validatorPool.address,
@@ -185,8 +195,10 @@ class SelfaChainEngine {
       totalFees: block1Fees,
       transactions: block1Txs,
       batchProof: block1Proof,
-      difficultyBits: 18,
-      nonce: 482913,
+      difficultyBits: DEFAULT_DIFFICULTY_BITS,
+      nonce: pow1.nonce,
+      hashAttempts: pow1.hashAttempts,
+      miningDurationMs: pow1.miningDurationMs,
     };
 
     for (const node of nodes) {
@@ -194,8 +206,7 @@ class SelfaChainEngine {
       node.lastVerifiedRoot = block1Proof.foldedQuantumStarkRoot.slice(0, 16);
     }
 
-    // Seed 2 pending transactions in mempool so user immediately sees live activity
-    const pending1 = signHybridTransaction({
+    const pending1 = signPureQuantumTransaction({
       senderWallet: faucet,
       toAddress: treasury.address,
       resolvedRecipientAddress: treasury.address,
@@ -205,7 +216,7 @@ class SelfaChainEngine {
     });
     faucet.nonce += 1;
 
-    const pending2 = signHybridTransaction({
+    const pending2 = signPureQuantumTransaction({
       senderWallet: treasury,
       toAddress: stealthVault.address,
       resolvedRecipientAddress: stealthVault.address,
@@ -234,7 +245,7 @@ class SelfaChainEngine {
         }
       }
     } catch {
-      // Fallback cleanly to fresh genesis state if file is corrupted
+      // Fallback cleanly to fresh genesis state
     }
     const fresh = this.createGenesisState();
     this.saveState(fresh);
@@ -249,14 +260,14 @@ class SelfaChainEngine {
     }
   }
 
-  private toPublicWallet(wallet: SelfaWallet): PublicWalletSummary {
+  private toPublicWallet(wallet: QselfWallet): PublicWalletSummary {
     return {
       id: wallet.id,
       label: wallet.label,
       address: wallet.address,
       addressType: wallet.addressType,
-      classicalPublicKeyFingerprint: sha3_256(wallet.classicalPublicKeyPem).slice(0, 24),
       quantumPublicSeed: wallet.quantumPublicSeed,
+      latticeMatrixPublicKey: wallet.latticeMatrixPublicKey,
       latticeCommitment: wallet.latticeCommitment,
       viewPublicKey: wallet.viewPublicKey,
       spendPublicKey: wallet.spendPublicKey,
@@ -275,7 +286,7 @@ class SelfaChainEngine {
   }
 
   private resolveRecipient(addressInput: string): {
-    wallet: SelfaWallet | undefined;
+    wallet: QselfWallet | undefined;
     stealthRecord?: StealthAddressRecord;
   } {
     const clean = addressInput.trim().toLowerCase();
@@ -292,7 +303,8 @@ class SelfaChainEngine {
   }
 
   public getSnapshot(): ChainSnapshot {
-    const latestHeight = this.state.blocks[this.state.blocks.length - 1]?.height ?? 0;
+    const latestBlock = this.state.blocks[this.state.blocks.length - 1];
+    const latestHeight = latestBlock?.height ?? 0;
     const halvings = Math.floor(latestHeight / HALVING_INTERVAL);
     const currentBlockReward = INITIAL_BLOCK_REWARD / Math.pow(2, halvings);
     const circulatingSupply = Number(
@@ -320,8 +332,8 @@ class SelfaChainEngine {
       totalNodesCount: this.state.nodes.length,
       averageProofCompression: avgCompression,
       targetBlockTimeSec: 12,
-      securityBitsClassical: 256,
       securityBitsPostQuantum: 256,
+      currentDifficultyBits: latestBlock?.difficultyBits ?? DEFAULT_DIFFICULTY_BITS,
     };
 
     return {
@@ -338,19 +350,20 @@ class SelfaChainEngine {
     label: string;
     addressType: AddressType;
     fundFromFaucet: boolean;
-  }): { wallet: PublicWalletSummary; faucetTx?: SelfaTransaction } {
-    const label = params.label.trim() || `SelfA Vault ${this.state.wallets.length + 1}`;
-    const wallet = createSelfaWallet(label, params.addressType, 0);
+  }): { wallet: PublicWalletSummary; faucetTx?: QselfTransaction } {
+    const label = params.label.trim() || `Qself Vault ${this.state.wallets.length + 1}`;
+    const wallet = createQselfWallet(label, params.addressType, 0);
     this.state.wallets.push(wallet);
 
-    let faucetTx: SelfaTransaction | undefined;
+    let faucetTx: QselfTransaction | undefined;
     if (params.fundFromFaucet) {
-      const faucet = this.state.wallets.find((w) => w.label === 'Protocol Faucet') ?? this.state.wallets[0];
+      const faucet =
+        this.state.wallets.find((w) => w.label === 'Protocol Faucet') ?? this.state.wallets[0];
       if (faucet && faucet.id !== wallet.id && faucet.balance >= 100.01) {
         const fee = 0.001;
         const amount = 100;
         faucet.nonce += 1;
-        faucetTx = signHybridTransaction({
+        faucetTx = signPureQuantumTransaction({
           senderWallet: faucet,
           toAddress: wallet.address,
           resolvedRecipientAddress: wallet.address,
@@ -400,14 +413,14 @@ class SelfaChainEngine {
     amount: number;
     fee?: number;
     memo?: string;
-  }): SelfaTransaction {
+  }): QselfTransaction {
     const sender = this.state.wallets.find((w) => w.id === params.fromWalletId);
     if (!sender) {
       throw new Error('Sender wallet not found');
     }
-    const addressCheck = validateSelfaAddress(params.toAddress);
+    const addressCheck = validateQselfAddress(params.toAddress);
     if (!addressCheck.valid) {
-      throw new Error(addressCheck.reason || 'Invalid recipient SelfA address');
+      throw new Error(addressCheck.reason || 'Invalid recipient Qself address');
     }
 
     const amount = Number(params.amount);
@@ -416,7 +429,7 @@ class SelfaChainEngine {
       throw new Error('Amount must be greater than zero');
     }
     if (!Number.isFinite(fee) || fee < 0.0001) {
-      throw new Error('Fee must be at least 0.0001 SLFA');
+      throw new Error('Fee must be at least 0.0001 QSLF');
     }
 
     const pendingOutflow = this.state.mempool
@@ -425,7 +438,7 @@ class SelfaChainEngine {
 
     if (sender.balance - pendingOutflow < amount + fee) {
       throw new Error(
-        `Insufficient available balance (available: ${(sender.balance - pendingOutflow).toFixed(4)} SLFA)`
+        `Insufficient available balance (available: ${(sender.balance - pendingOutflow).toFixed(4)} QSLF)`
       );
     }
 
@@ -436,14 +449,14 @@ class SelfaChainEngine {
     }
 
     sender.nonce += 1;
-    const tx = signHybridTransaction({
+    const tx = signPureQuantumTransaction({
       senderWallet: sender,
       toAddress: params.toAddress.trim(),
       resolvedRecipientAddress: resolvedAddress,
       stealthEphemeralTag: resolved.stealthRecord?.ephemeralPublicKey,
       amount,
       fee,
-      memo: (params.memo ?? '').trim().slice(0, 120) || 'Hybrid P2PQ transfer',
+      memo: (params.memo ?? '').trim().slice(0, 120) || 'Pure-quantum P2PQ transfer',
       nonceOverride: sender.nonce,
     });
 
@@ -456,19 +469,19 @@ class SelfaChainEngine {
     return tx;
   }
 
-  public generateBulkTransactions(count: number): SelfaTransaction[] {
+  public generateBulkTransactions(count: number): QselfTransaction[] {
     const clamped = Math.min(250, Math.max(1, Math.floor(count)));
     const fundedWallets = this.state.wallets.filter((w) => w.balance > 20);
     if (fundedWallets.length < 2) {
       throw new Error('Need at least 2 funded wallets to synthesize multi-party batch transactions');
     }
 
-    const created: SelfaTransaction[] = [];
+    const created: QselfTransaction[] = [];
     for (let i = 0; i < clamped; i++) {
       const sender = fundedWallets[i % fundedWallets.length];
-      const recipient = fundedWallets[(i + 1 + (i % (fundedWallets.length - 1))) % fundedWallets.length];
+      const recipient =
+        fundedWallets[(i + 1 + (i % (fundedWallets.length - 1))) % fundedWallets.length];
 
-      // Alternate between direct address and rotating stealth sub-address
       let targetAddress = recipient.address;
       let stealthTag: string | undefined;
       if (i % 3 === 0 && recipient.stealthSubAddresses.length > 0) {
@@ -481,7 +494,7 @@ class SelfaChainEngine {
       const fee = 0.0005;
       sender.nonce += 1;
 
-      const tx = signHybridTransaction({
+      const tx = signPureQuantumTransaction({
         senderWallet: sender,
         toAddress: targetAddress,
         resolvedRecipientAddress: recipient.address,
@@ -522,7 +535,7 @@ class SelfaChainEngine {
     return proof;
   }
 
-  public mineBlock(minerWalletId?: string): SelfaBlock {
+  public mineBlock(minerWalletId?: string, difficultyBits?: number): QselfBlock {
     const miner =
       this.state.wallets.find((w) => w.id === minerWalletId) ??
       this.state.wallets.find((w) => w.label === 'Validator Reserve') ??
@@ -531,13 +544,15 @@ class SelfaChainEngine {
     const previousBlock = this.state.blocks[this.state.blocks.length - 1];
     const nextHeight = previousBlock.height + 1;
     const txsToConfirm = [...this.state.mempool];
+    const safeDifficulty = Math.min(20, Math.max(8, Number(difficultyBits || DEFAULT_DIFFICULTY_BITS)));
 
-    // Pre-verify entire mempool in one single aggregate proof before state mutation
+    // Step 1: Verify entire mempool in ONE single STARK aggregate proof
     const preCheck = aggregateAndVerifyBatch(txsToConfirm, this.state.nodes, this.computeStateRoot());
     if (!preCheck.verified) {
       throw new Error(preCheck.failedReason || 'Batch verification failed; block rejected');
     }
 
+    // Step 2: Apply state transitions & collect fees
     let totalFees = 0;
     for (const tx of txsToConfirm) {
       const sender = this.state.wallets.find((w) => w.address === tx.fromAddress);
@@ -553,6 +568,7 @@ class SelfaChainEngine {
       tx.blockHeight = nextHeight;
     }
 
+    // Step 3: Compute halving block reward and credit miner
     const halvings = Math.floor(nextHeight / HALVING_INTERVAL);
     const blockReward = INITIAL_BLOCK_REWARD / Math.pow(2, halvings);
     miner.balance = Number((miner.balance + blockReward + totalFees).toFixed(8));
@@ -560,11 +576,18 @@ class SelfaChainEngine {
     const postStateRoot = this.computeStateRoot();
     const finalBatchProof = aggregateAndVerifyBatch(txsToConfirm, this.state.nodes, postStateRoot);
 
-    const newBlock: SelfaBlock = {
+    // Step 4: Execute real Quantum Proof-of-Work (SHA3-256 nonce search)
+    const pow = mineQuantumProofOfWork({
+      previousHash: previousBlock.hash,
+      foldedQuantumStarkRoot: finalBatchProof.foldedQuantumStarkRoot,
       height: nextHeight,
-      hash: sha3_256(
-        `${previousBlock.hash}:${finalBatchProof.foldedQuantumStarkRoot}:${nextHeight}:${Date.now()}`
-      ),
+      minerAddress: miner.address,
+      difficultyBits: safeDifficulty,
+    });
+
+    const newBlock: QselfBlock = {
+      height: nextHeight,
+      hash: pow.hash,
       previousHash: previousBlock.hash,
       timestamp: Date.now(),
       minerAddress: miner.address,
@@ -572,8 +595,10 @@ class SelfaChainEngine {
       totalFees,
       transactions: txsToConfirm,
       batchProof: finalBatchProof,
-      difficultyBits: 18,
-      nonce: Math.floor(100_000 + Math.random() * 899_999),
+      difficultyBits: safeDifficulty,
+      nonce: pow.nonce,
+      hashAttempts: pow.hashAttempts,
+      miningDurationMs: pow.miningDurationMs,
     };
 
     this.state.blocks.push(newBlock);
@@ -632,4 +657,4 @@ class SelfaChainEngine {
   }
 }
 
-export const chainEngine = new SelfaChainEngine();
+export const chainEngine = new QselfChainEngine();

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Check, Copy, EyeOff, KeyRound, Lock, Plus, ShieldCheck, Unlock } from 'lucide-react';
-import type { AddressType, ChainSnapshot, PublicWalletSummary } from '../../shared/selfa';
-import { selfaApi } from '../api/client';
-import { addressTypeLabel, formatSlfa, truncateMiddle } from '../utils/format';
+import type { AddressType, ChainSnapshot, PublicWalletSummary } from '../../shared/qself';
+import { qselfApi } from '../api/client';
+import { addressTypeLabel, formatQslf, truncateMiddle } from '../utils/format';
 
 interface WalletsPanelProps {
   snapshot: ChainSnapshot;
@@ -19,7 +19,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
     snapshot.wallets[0]?.id ?? ''
   );
   const [newLabel, setNewLabel] = useState('');
-  const [newType, setNewType] = useState<AddressType>('quantum-hybrid');
+  const [newType, setNewType] = useState<AddressType>('pure-quantum');
   const [fundFaucet, setFundFaucet] = useState(true);
   const [stealthLabel, setStealthLabel] = useState('');
   const [validateInput, setValidateInput] = useState('');
@@ -50,8 +50,8 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await selfaApi.createWallet({
-        label: newLabel || `SelfA Vault ${snapshot.wallets.length + 1}`,
+      const res = await qselfApi.createWallet({
+        label: newLabel || `Qself Vault ${snapshot.wallets.length + 1}`,
         addressType: newType,
         fundFromFaucet: fundFaucet,
       });
@@ -70,7 +70,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await selfaApi.createStealthAddress(
+      const res = await qselfApi.createStealthAddress(
         selectedWallet.id,
         stealthLabel || `Stealth Channel #${selectedWallet.stealthSubAddresses.length + 1}`
       );
@@ -91,7 +91,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await selfaApi.updateWalletPolicy(selectedWallet.id, { [key]: !current });
+      const res = await qselfApi.updateWalletPolicy(selectedWallet.id, { [key]: !current });
       onSnapshotUpdate(res.snapshot);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update policy');
@@ -105,7 +105,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await selfaApi.updateWalletPolicy(selectedWallet.id, {
+      const res = await qselfApi.updateWalletPolicy(selectedWallet.id, {
         keyRotationEpoch: selectedWallet.securityPolicy.keyRotationEpoch + 1,
       });
       onSnapshotUpdate(res.snapshot);
@@ -119,7 +119,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
   const handleValidateAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateInput.trim()) return;
-    const res = await selfaApi.validateAddress(validateInput.trim());
+    const res = await qselfApi.validateAddress(validateInput.trim());
     setValidationResult(res);
   };
 
@@ -132,13 +132,12 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sidebar: Wallet List & Create Form */}
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200">
-              <h2 className="text-base font-semibold text-slate-900">SelfA Key Vaults</h2>
+              <h2 className="text-base font-semibold text-slate-900">Qself Quantum Key Vaults</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {snapshot.wallets.length} active dual-key addresses
+                {snapshot.wallets.length} pure post-quantum wallets (no classical keys)
               </p>
             </div>
             <div className="divide-y divide-slate-100">
@@ -158,7 +157,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                         {w.label}
                       </span>
                       <span className="text-sm font-mono font-semibold tabular-nums text-slate-900 shrink-0">
-                        {formatSlfa(w.balance)}
+                        {formatQslf(w.balance)}
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -176,9 +175,9 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
             className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
           >
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Generate New SelfA Address</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Generate Pure-Quantum Keypair</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Provisions fresh Ed25519 + WOTS+ SHA3-512 + Module-LWE keys
+                384-bit entropy WOTS+ SHA3-512 + Module-LWE-1024 lattice anchor (zero classical keys)
               </p>
             </div>
 
@@ -206,9 +205,9 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 onChange={(e) => setNewType(e.target.value as AddressType)}
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                <option value="quantum-hybrid">slfa1q · Quantum-Hybrid Standard</option>
-                <option value="stealth-vault">slfa1s · Stealth Privacy Vault</option>
-                <option value="threshold-multisig">slfa1m · Threshold Policy Vault</option>
+                <option value="pure-quantum">qslf1q · Pure-Quantum Standard</option>
+                <option value="stealth-vault">qslf1s · Stealth Privacy Vault</option>
+                <option value="threshold-multisig">qslf1m · Threshold Policy Vault</option>
               </select>
             </div>
 
@@ -219,7 +218,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 onChange={(e) => setFundFaucet(e.target.checked)}
                 className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
               />
-              <span>Request 100 SLFA starter transfer from Protocol Faucet</span>
+              <span>Request 100 QSLF starter transfer from Protocol Faucet</span>
             </label>
 
             <button
@@ -228,11 +227,10 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>{loading ? 'Generating Keys...' : 'Create Quantum-Hybrid Wallet'}</span>
+              <span>{loading ? 'Generating PQ Keys...' : 'Create Pure-Quantum Wallet'}</span>
             </button>
           </form>
 
-          {/* Bech32m Checksum Address Validator */}
           <form
             onSubmit={handleValidateAddress}
             className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
@@ -240,7 +238,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Bech32m Address Validator</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Verify prefix and BCH checksum for any slfa1q / slfa1s / slfa1m address
+                Verify prefix and BCH checksum for any qslf1q / qslf1s / qslf1m address
               </p>
             </div>
             <div className="flex gap-2">
@@ -248,7 +246,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 type="text"
                 value={validateInput}
                 onChange={(e) => setValidateInput(e.target.value)}
-                placeholder="Paste slfa1... address"
+                placeholder="Paste qslf1... address"
                 className="flex-1 min-w-0 px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               <button
@@ -272,7 +270,6 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
           </form>
         </div>
 
-        {/* Right Detail Panel: Dual Keys, Stealth Sub-Addresses & Quantum Guard */}
         {selectedWallet && (
           <div className="lg:col-span-8 space-y-6">
             <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
@@ -310,7 +307,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 <div className="text-right space-y-2 shrink-0">
                   <p className="text-xs text-slate-500">Confirmed Balance</p>
                   <p className="text-3xl font-bold font-mono tabular-nums text-slate-900">
-                    {formatSlfa(selectedWallet.balance)}
+                    {formatQslf(selectedWallet.balance)}
                   </p>
                   <button
                     type="button"
@@ -322,16 +319,17 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 </div>
               </div>
 
-              {/* Dual-Layer Cryptographic Fingerprint Breakdown */}
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 mb-3">
-                  Dual-Layer Cryptographic Material
+                  Pure Post-Quantum Cryptographic Keys (No Classical Keys)
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
-                    <span className="font-medium text-slate-500">Classical Ed25519 Fingerprint</span>
+                    <span className="font-medium text-slate-500">
+                      Module-LWE-1024 Lattice Public Key
+                    </span>
                     <p className="font-mono text-slate-900 break-all">
-                      {selectedWallet.classicalPublicKeyFingerprint}
+                      {truncateMiddle(selectedWallet.latticeMatrixPublicKey, 20, 16)}
                     </p>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
@@ -344,7 +342,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
                     <span className="font-medium text-slate-500">
-                      Module-LWE Lattice Binding Commitment
+                      Lattice Binding Commitment Root
                     </span>
                     <p className="font-mono text-slate-900 break-all">
                       {truncateMiddle(selectedWallet.latticeCommitment, 20, 16)}
@@ -352,7 +350,7 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
                     <span className="font-medium text-slate-500">
-                      Stealth Dual-Key View / Spend Anchor
+                      Pure-PQ View / Spend Key Anchor
                     </span>
                     <p className="font-mono text-slate-900 break-all">
                       {truncateMiddle(selectedWallet.viewPublicKey, 14, 10)} /{' '}
@@ -362,7 +360,6 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                 </div>
               </div>
 
-              {/* Quantum Guard Security Controls */}
               <div className="border-t border-slate-200 pt-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <button
@@ -415,16 +412,15 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
               </div>
             </div>
 
-            {/* New Address Feature: Unlinkable Rotating Stealth Sub-Addresses */}
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h3 className="text-base font-semibold text-slate-900">
-                    Unlinkable Stealth Receiving Sub-Addresses (slfa1s)
+                    Unlinkable Stealth Receiving Sub-Addresses (qslf1s)
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Generate one-time addresses so on-chain observers cannot link payments back to
-                    your master balance
+                    Generate one-time post-quantum addresses so on-chain observers cannot link
+                    payments to your master balance
                   </p>
                 </div>
 
@@ -474,7 +470,11 @@ export const WalletsPanel: React.FC<WalletsPanelProps> = ({
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">Index #{sub.derivationIndex}</span>
                           <span aria-hidden="true">·</span>
-                          <span className={sub.used ? 'text-slate-500' : 'text-emerald-700 font-medium'}>
+                          <span
+                            className={
+                              sub.used ? 'text-slate-500' : 'text-emerald-700 font-medium'
+                            }
+                          >
                             {sub.used ? 'Used Once' : 'Fresh Unspent'}
                           </span>
                         </div>

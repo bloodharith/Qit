@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Layers, Pickaxe, Plus, ShieldCheck, XCircle } from 'lucide-react';
-import type { BatchAggregateProof, ChainSnapshot } from '../../shared/selfa';
-import { selfaApi } from '../api/client';
-import { formatBytes, formatSlfa, truncateMiddle } from '../utils/format';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Layers,
+  Pickaxe,
+  Plus,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import type { BatchAggregateProof, ChainSnapshot } from '../../shared/qself';
+import { qselfApi } from '../api/client';
+import { formatBytes, formatQslf, truncateMiddle } from '../utils/format';
 
 interface BatchVerifierPanelProps {
   snapshot: ChainSnapshot;
@@ -27,7 +35,7 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
     setBusy(`bulk-${count}`);
     setError(null);
     try {
-      const res = await selfaApi.generateBulkTransactions(count);
+      const res = await qselfApi.generateBulkTransactions(count);
       onSnapshotUpdate(res.snapshot);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to synthesize transactions');
@@ -44,7 +52,7 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
         tamperEnabled && mempoolCount > 0
           ? Math.min(Math.max(0, tamperIndex), mempoolCount - 1)
           : undefined;
-      const res = await selfaApi.verifyMempoolBatch(safeIndex);
+      const res = await qselfApi.verifyMempoolBatch(safeIndex);
       setActiveProof(res.proof);
       onSnapshotUpdate(res.snapshot);
     } catch (err) {
@@ -58,7 +66,7 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
     setBusy('mine');
     setError(null);
     try {
-      const res = await selfaApi.mineBlock();
+      const res = await qselfApi.mineBlock();
       setActiveProof(res.block.batchProof);
       setTamperEnabled(false);
       onSnapshotUpdate(res.snapshot);
@@ -77,17 +85,16 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
         </div>
       )}
 
-      {/* Control Header & Batch Synthesis */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl space-y-1.5">
             <h1 className="text-2xl font-bold text-slate-900 [text-wrap:balance]">
-              Single-Verification Batch Proof Engine
+              Single-Verification Pure-Quantum Batch Engine
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Synthesize as many distinct multi-party transactions as needed into the mempool, then
-              fold every classical Ed25519 signature and post-quantum WOTS+ proof into one single
-              STARK aggregate root verified once across all active validators.
+              Generate as many distinct multi-party pure-quantum transactions as needed, then fold
+              every WOTS+ SHA3-512 signature and Module-LWE commitment into one single STARK root
+              verified in one pass across decentralized validators.
             </p>
           </div>
 
@@ -107,7 +114,6 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
           </div>
         </div>
 
-        {/* Execution Toolbar: Tamper Simulation + Single Verify + Finalize Block */}
         <div className="border-t border-slate-200 pt-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-sm text-slate-700">
@@ -165,13 +171,12 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
             >
               <Pickaxe className="w-4 h-4" />
-              <span>{busy === 'mine' ? 'Settling Block...' : 'Commit Batch to Block'}</span>
+              <span>{busy === 'mine' ? 'Mining qPoW Block...' : 'Mine & Commit Batch'}</span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* Single Aggregate Proof Inspection Output */}
       {activeProof ? (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
@@ -211,10 +216,9 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
               </div>
             )}
 
-            {/* Compression & Scaling Comparison */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <p className="text-xs text-slate-500">Individual Proofs Total</p>
+                <p className="text-xs text-slate-500">Individual WOTS+ Proofs</p>
                 <p className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900">
                   {formatBytes(activeProof.individualBytesTotal)}
                 </p>
@@ -224,7 +228,7 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
               </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <p className="text-xs text-slate-500">Single Folded Proof</p>
+                <p className="text-xs text-slate-500">Single STARK Proof</p>
                 <p className="mt-1 text-lg font-bold font-mono tabular-nums text-blue-700">
                   {formatBytes(activeProof.singleProofBytes)}
                 </p>
@@ -242,7 +246,6 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
               </div>
             </div>
 
-            {/* Cryptographic Roots */}
             <div className="space-y-3 text-xs">
               <div className="flex flex-col gap-1 border-t border-slate-100 pt-3">
                 <span className="font-medium text-slate-500">
@@ -250,14 +253,6 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
                 </span>
                 <code className="font-mono text-slate-900 break-all">
                   {activeProof.foldedQuantumStarkRoot}
-                </code>
-              </div>
-              <div className="flex flex-col gap-1 border-t border-slate-100 pt-3">
-                <span className="font-medium text-slate-500">
-                  Folded Classical Ed25519 Transcript
-                </span>
-                <code className="font-mono text-slate-900 break-all">
-                  {activeProof.foldedClassicalTranscript}
                 </code>
               </div>
               <div className="flex flex-col gap-1 border-t border-slate-100 pt-3">
@@ -273,14 +268,13 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Decentralized Node Consensus Votes on the Single Proof */}
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200">
               <h3 className="text-base font-semibold text-slate-900">
                 Decentralized Validator Votes
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Independent nodes verifying the single root commitment
+                Independent nodes verifying the single STARK root commitment
               </p>
             </div>
 
@@ -325,12 +319,11 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
         </div>
       )}
 
-      {/* Mempool Preview Table */}
       {mempoolCount > 0 && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
-              Queued Mempool Transactions ({mempoolCount})
+              Queued Pure-Quantum Mempool Transactions ({mempoolCount})
             </h3>
             <span className="text-xs text-slate-500">
               Showing up to 25 most recent transactions
@@ -344,7 +337,7 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
                   <th className="py-2.5 px-4">Transaction ID</th>
                   <th className="py-2.5 px-4">From</th>
                   <th className="py-2.5 px-4">To</th>
-                  <th className="py-2.5 px-4">Proof Mode</th>
+                  <th className="py-2.5 px-4">Proof Scheme</th>
                   <th className="py-2.5 px-4 text-right">Amount</th>
                 </tr>
               </thead>
@@ -362,10 +355,10 @@ export const BatchVerifierPanel: React.FC<BatchVerifierPanelProps> = ({
                       {truncateMiddle(tx.toAddress, 9, 5)}
                     </td>
                     <td className="py-2 px-4 text-slate-600">
-                      {tx.stealthEphemeralTag ? 'Stealth + Dual PQ' : 'Ed25519 + WOTS+'}
+                      {tx.stealthEphemeralTag ? 'Stealth + WOTS+ MLWE' : 'Pure WOTS+ SHA3-512'}
                     </td>
                     <td className="py-2 px-4 text-right font-mono font-semibold tabular-nums text-slate-900">
-                      {formatSlfa(tx.amount)}
+                      {formatQslf(tx.amount)}
                     </td>
                   </tr>
                 ))}

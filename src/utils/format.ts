@@ -4,11 +4,11 @@ export function truncateMiddle(value: string, start = 10, end = 8): string {
   return `${value.slice(0, start)}...${value.slice(-end)}`;
 }
 
-export function formatSlfa(amount: number): string {
+export function formatQslf(amount: number): string {
   return `${amount.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
-  })} SLFA`;
+  })} QSLF`;
 }
 
 export function formatBytes(bytes: number): string {
@@ -31,7 +31,7 @@ export function formatTimeAgo(timestamp: number): string {
 }
 
 export function addressTypeLabel(type: string): string {
-  if (type === 'stealth-vault') return 'Stealth Vault (slfa1s)';
-  if (type === 'threshold-multisig') return 'Threshold Multisig (slfa1m)';
-  return 'Quantum-Hybrid (slfa1q)';
+  if (type === 'stealth-vault') return 'Stealth Vault (qslf1s)';
+  if (type === 'threshold-multisig') return 'Threshold Vault (qslf1m)';
+  return 'Pure-Quantum (qslf1q)';
 }

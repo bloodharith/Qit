@@ -1,4 +1,4 @@
-export type AddressType = 'quantum-hybrid' | 'stealth-vault' | 'threshold-multisig';
+export type AddressType = 'pure-quantum' | 'stealth-vault' | 'threshold-multisig';
 
 export interface StealthAddressRecord {
   stealthAddress: string;
@@ -16,15 +16,14 @@ export interface WalletSecurityPolicy {
   keyRotationEpoch: number;
 }
 
-export interface SelfaWallet {
+export interface QselfWallet {
   id: string;
   label: string;
   address: string;
   addressType: AddressType;
-  classicalPublicKeyPem: string;
-  classicalPrivateKeyPem: string;
   quantumPublicSeed: string;
   quantumSecretSeed: string;
+  latticeMatrixPublicKey: string;
   latticeCommitment: string;
   viewPublicKey: string;
   spendPublicKey: string;
@@ -40,8 +39,8 @@ export interface PublicWalletSummary {
   label: string;
   address: string;
   addressType: AddressType;
-  classicalPublicKeyFingerprint: string;
   quantumPublicSeed: string;
+  latticeMatrixPublicKey: string;
   latticeCommitment: string;
   viewPublicKey: string;
   spendPublicKey: string;
@@ -52,22 +51,16 @@ export interface PublicWalletSummary {
   createdAt: number;
 }
 
-export interface ClassicalProof {
-  algorithm: 'Ed25519';
-  signatureHex: string;
-  publicKeyPem: string;
-  publicKeyFingerprint: string;
-}
-
-export interface QuantumProof {
-  algorithm: 'WOTS+-SHA3-512 / Lattice-Commit';
+export interface PureQuantumProof {
+  algorithm: 'WOTS+-SHA3-512 / Module-LWE-Commit';
   wotsPublicChunks: string[];
   wotsSignatureSegments: string[];
   latticeChallengeResponse: string;
+  latticePublicKey: string;
   commitmentRoot: string;
 }
 
-export interface SelfaTransaction {
+export interface QselfTransaction {
   txId: string;
   nonce: number;
   timestamp: number;
@@ -79,8 +72,7 @@ export interface SelfaTransaction {
   fee: number;
   memo: string;
   payloadDigest: string;
-  classicalProof: ClassicalProof;
-  quantumProof: QuantumProof;
+  quantumProof: PureQuantumProof;
   status: 'mempool' | 'confirmed' | 'rejected';
   blockHeight?: number;
 }
@@ -99,7 +91,6 @@ export interface BatchAggregateProof {
   txCount: number;
   txIds: string[];
   merkleRoot: string;
-  foldedClassicalTranscript: string;
   foldedQuantumStarkRoot: string;
   foldingDepth: number;
   stateTransitionRoot: string;
@@ -113,7 +104,7 @@ export interface BatchAggregateProof {
   verifiedAt: number;
 }
 
-export interface SelfaBlock {
+export interface QselfBlock {
   height: number;
   hash: string;
   previousHash: string;
@@ -121,10 +112,12 @@ export interface SelfaBlock {
   minerAddress: string;
   blockReward: number;
   totalFees: number;
-  transactions: SelfaTransaction[];
+  transactions: QselfTransaction[];
   batchProof: BatchAggregateProof;
   difficultyBits: number;
   nonce: number;
+  hashAttempts: number;
+  miningDurationMs: number;
 }
 
 export interface NetworkNode {
@@ -149,15 +142,15 @@ export interface ProtocolMetrics {
   totalNodesCount: number;
   averageProofCompression: number;
   targetBlockTimeSec: number;
-  securityBitsClassical: number;
   securityBitsPostQuantum: number;
+  currentDifficultyBits: number;
 }
 
 export interface ChainSnapshot {
   metrics: ProtocolMetrics;
   wallets: PublicWalletSummary[];
-  mempool: SelfaTransaction[];
-  blocks: SelfaBlock[];
+  mempool: QselfTransaction[];
+  blocks: QselfBlock[];
   nodes: NetworkNode[];
   lastBatchProof: BatchAggregateProof | null;
 }

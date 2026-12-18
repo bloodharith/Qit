@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import type { ChainSnapshot } from '../../shared/selfa';
-import { selfaApi } from '../api/client';
-import { formatSlfa, truncateMiddle } from '../utils/format';
+import type { ChainSnapshot } from '../../shared/qself';
+import { qselfApi } from '../api/client';
+import { formatQslf, truncateMiddle } from '../utils/format';
 
 interface SendModalProps {
   open: boolean;
@@ -27,7 +27,7 @@ export const SendModal: React.FC<SendModalProps> = ({
   const [toAddress, setToAddress] = useState(initialToAddress || '');
   const [amount, setAmount] = useState('25');
   const [fee, setFee] = useState('0.0015');
-  const [memo, setMemo] = useState('Quantum-hybrid settlement');
+  const [memo, setMemo] = useState('Pure-quantum settlement');
   const [addressCheck, setAddressCheck] = useState<{
     valid: boolean;
     hrp?: string;
@@ -58,7 +58,7 @@ export const SendModal: React.FC<SendModalProps> = ({
     }
     const timer = setTimeout(async () => {
       try {
-        const res = await selfaApi.validateAddress(toAddress.trim());
+        const res = await qselfApi.validateAddress(toAddress.trim());
         setAddressCheck(res);
       } catch {
         setAddressCheck(null);
@@ -76,7 +76,7 @@ export const SendModal: React.FC<SendModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await selfaApi.sendTransaction({
+      const res = await qselfApi.sendTransaction({
         fromWalletId,
         toAddress: toAddress.trim(),
         amount: Number(amount),
@@ -103,10 +103,10 @@ export const SendModal: React.FC<SendModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
           <div>
             <h2 id="send-modal-title" className="text-lg font-bold text-slate-900">
-              Send Hybrid SLFA Transaction
+              Send Pure-Quantum QSLF Transaction
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Signed with classical Ed25519 + post-quantum WOTS+ &amp; Lattice commitment
+              Signed exclusively with WOTS+ SHA3-512 &amp; Module-LWE commitment
             </p>
           </div>
           <button
@@ -138,7 +138,7 @@ export const SendModal: React.FC<SendModalProps> = ({
             >
               {snapshot.wallets.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.label} ({formatSlfa(w.balance)})
+                  {w.label} ({formatQslf(w.balance)})
                 </option>
               ))}
             </select>
@@ -152,7 +152,7 @@ export const SendModal: React.FC<SendModalProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-medium text-slate-700" htmlFor="send-to">
-                Recipient SelfA or Stealth Address
+                Recipient Qself or Stealth Address
               </label>
               {addressCheck && (
                 <span
@@ -172,7 +172,7 @@ export const SendModal: React.FC<SendModalProps> = ({
               required
               value={toAddress}
               onChange={(e) => setToAddress(e.target.value)}
-              placeholder="slfa1q... or slfa1s... stealth address"
+              placeholder="qslf1q... or qslf1s... stealth address"
               className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -194,7 +194,7 @@ export const SendModal: React.FC<SendModalProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-700" htmlFor="send-amount">
-                Amount (SLFA)
+                Amount (QSLF)
               </label>
               <input
                 id="send-amount"
@@ -210,7 +210,7 @@ export const SendModal: React.FC<SendModalProps> = ({
 
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-700" htmlFor="send-fee">
-                Network Fee (SLFA)
+                Network Fee (QSLF)
               </label>
               <input
                 id="send-fee"
@@ -252,7 +252,7 @@ export const SendModal: React.FC<SendModalProps> = ({
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? 'Signing Hybrid Proof...' : 'Sign & Broadcast'}
+              {submitting ? 'Signing Pure-PQ Proof...' : 'Sign & Broadcast'}
             </button>
           </div>
         </form>

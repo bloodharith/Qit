@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, Layers, ShieldCheck, Pickaxe } from 'lucide-react';
-import type { ChainSnapshot } from '../../shared/selfa';
-import { formatBytes, formatSlfa, formatTimeAgo, truncateMiddle } from '../utils/format';
+import { ArrowRight, CheckCircle2, Layers, Pickaxe, ShieldCheck } from 'lucide-react';
+import type { ChainSnapshot } from '../../shared/qself';
+import { formatBytes, formatQslf, formatTimeAgo, truncateMiddle } from '../utils/format';
 
 interface OverviewPanelProps {
   snapshot: ChainSnapshot;
@@ -29,15 +29,15 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
         <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
           <div className="space-y-3">
             <p className="text-xs font-medium text-blue-700 tracking-wide">
-              Post-Quantum &amp; Classical Hybrid Ledger · 21,000,000 SLFA Hard Cap
+              100% Pure Post-Quantum Ledger · Zero Classical ECDSA/Ed25519 · 21,000,000 QSLF Cap
             </p>
             <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-slate-900 leading-tight [text-wrap:balance]">
-              Quantum-proof value transfer with single-pass batch verification.
+              Pure quantum-proof money with single-pass batch verification.
             </h1>
             <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-              SelfA pairs classical Ed25519 signatures with post-quantum WOTS+ hash chains and
-              Module-LWE lattice commitments, folding hundreds of diverse transactions into a single
-              verifiable cryptographic root across decentralized validators.
+              Qself generates pure post-quantum keys from 384-bit entropy using WOTS+ SHA3-512 hash
+              chains and Module-LWE lattice commitments, folding unlimited distinct transactions into
+              one STARK proof mined via SHA3-256 Quantum Proof-of-Work.
             </p>
           </div>
 
@@ -47,7 +47,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
               onClick={onOpenSend}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>Create Hybrid Transaction</span>
+              <span>Create Quantum Transaction</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
@@ -67,21 +67,21 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
               <Pickaxe className="w-4 h-4" />
               <span>
                 {busyAction === 'mine'
-                  ? 'Mining Block...'
+                  ? 'Mining qPoW Block...'
                   : `Mine Block #${metrics.chainHeight + 1}`}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Clean SVG Cryptographic Architecture Diagram */}
+        {/* Pure Quantum Single-Verification & Mining Pipeline Diagram */}
         <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-lg p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between border-b border-slate-200 pb-3">
             <span className="text-xs font-semibold text-slate-900">
-              Dual-Domain Single-Verification Pipeline
+              Pure-Quantum STARK + qPoW Pipeline
             </span>
             <span className="text-xs font-mono tabular-nums text-slate-500">
-              {metrics.securityBitsClassical}b Classical + {metrics.securityBitsPostQuantum}b PQ
+              {metrics.securityBitsPostQuantum}-bit Post-Quantum Only
             </span>
           </div>
 
@@ -89,23 +89,22 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
             viewBox="0 0 420 210"
             className="w-full h-auto my-3"
             role="img"
-            aria-label="Diagram showing N transactions signed with Ed25519 and WOTS+ folding into one single STARK root verified by decentralized nodes"
+            aria-label="Diagram showing N pure-quantum WOTS+ and Module-LWE transactions folded into 1 STARK root and sealed with SHA3-256 Quantum PoW"
           >
-            {/* Left column: N Distinct Transactions */}
             <rect x="8" y="14" width="122" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
             <text x="18" y="33" fontSize="10" fontWeight="600" fill="#0F172A">
-              Tx #1 (slfa1q...)
+              Tx #1 (qslf1q...)
             </text>
             <text x="18" y="48" fontSize="9" fill="#475569" fontFamily="monospace">
-              Ed25519 + WOTS+
+              WOTS+ SHA3-512
             </text>
 
             <rect x="8" y="72" width="122" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
             <text x="18" y="91" fontSize="10" fontWeight="600" fill="#0F172A">
-              Tx #2 (slfa1s...)
+              Tx #2 (qslf1s...)
             </text>
             <text x="18" y="106" fontSize="9" fill="#475569" fontFamily="monospace">
-              Stealth + Lattice
+              Stealth + MLWE
             </text>
 
             <rect x="8" y="130" width="122" height="44" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
@@ -113,44 +112,58 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
               Tx #N (Any Count)
             </text>
             <text x="18" y="164" fontSize="9" fill="#475569" fontFamily="monospace">
-              Dual-Layer Digest
+              Pure PQ Proof
             </text>
 
-            {/* Arrows to Folding Layer */}
             <path d="M130 36 L172 95" stroke="#94A3B8" strokeWidth="1.5" fill="none" />
             <path d="M130 94 L172 95" stroke="#94A3B8" strokeWidth="1.5" fill="none" />
             <path d="M130 152 L172 95" stroke="#94A3B8" strokeWidth="1.5" fill="none" />
 
-            {/* Middle: Recursive Merkle-STARK Folder */}
-            <rect x="172" y="54" width="118" height="82" rx="8" fill="#EFF6FF" stroke="#1D4ED8" strokeWidth="1.5" />
+            <rect
+              x="172"
+              y="54"
+              width="118"
+              height="82"
+              rx="8"
+              fill="#EFF6FF"
+              stroke="#1D4ED8"
+              strokeWidth="1.5"
+            />
             <text x="231" y="80" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1E3A8A">
-              Recursive Folder
+              STARK Folder
             </text>
             <text x="231" y="98" textAnchor="middle" fontSize="9" fill="#1D4ED8" fontFamily="monospace">
-              O(log N) STARK
+              1 Verification
             </text>
             <text x="231" y="114" textAnchor="middle" fontSize="9" fill="#334155">
-              1 Aggregate Proof
+              For All N Txs
             </text>
 
-            {/* Arrow to Single Verification */}
             <path d="M290 95 L324 95" stroke="#1D4ED8" strokeWidth="1.75" fill="none" />
             <polygon points="322,90 330,95 322,100" fill="#1D4ED8" />
 
-            {/* Right: Single Consensus Check */}
-            <rect x="330" y="50" width="82" height="90" rx="8" fill="#FFFFFF" stroke="#16A34A" strokeWidth="1.5" />
-            <text x="371" y="80" textAnchor="middle" fontSize="10" fontWeight="700" fill="#166534">
-              1 Check
+            <rect
+              x="330"
+              y="50"
+              width="82"
+              height="90"
+              rx="8"
+              fill="#FFFFFF"
+              stroke="#16A34A"
+              strokeWidth="1.5"
+            />
+            <text x="371" y="79" textAnchor="middle" fontSize="10" fontWeight="700" fill="#166534">
+              qPoW Mine
             </text>
-            <text x="371" y="97" textAnchor="middle" fontSize="8.5" fill="#15803D" fontFamily="monospace">
+            <text x="371" y="96" textAnchor="middle" fontSize="8.5" fill="#15803D" fontFamily="monospace">
+              SHA3-256
+            </text>
+            <text x="371" y="114" textAnchor="middle" fontSize="8.5" fill="#475569">
               {metrics.activeNodesCount}/{metrics.totalNodesCount} Nodes
-            </text>
-            <text x="371" y="115" textAnchor="middle" fontSize="8.5" fill="#475569">
-              Finality
             </text>
 
             <text x="210" y="198" textAnchor="middle" fontSize="9.5" fill="#64748B">
-              Verifies unlimited distinct sender/receiver transactions in a single pass
+              Zero classical keys · Unlimited txs verified once · SHA3-256 PoW sealed
             </text>
           </svg>
 
@@ -171,17 +184,17 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
             #{metrics.chainHeight}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Block reward {metrics.currentBlockReward} SLFA · {metrics.targetBlockTimeSec}s target
+            Reward {metrics.currentBlockReward} QSLF · {metrics.currentDifficultyBits}-bit qPoW
           </p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Circulating Supply</p>
           <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-slate-900">
-            {metrics.circulatingSupply.toLocaleString('en-US')} SLFA
+            {metrics.circulatingSupply.toLocaleString('en-US')} QSLF
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Hard cap {metrics.maxSupply.toLocaleString('en-US')} SLFA
+            Hard cap {metrics.maxSupply.toLocaleString('en-US')} QSLF
           </p>
         </div>
 
@@ -213,7 +226,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
             <div>
               <h2 className="text-base font-semibold text-slate-900">Pending Mempool Queue</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Signed hybrid transactions awaiting single-proof settlement
+                Pure-quantum transactions awaiting single-proof verification &amp; qPoW mining
               </p>
             </div>
             <button
@@ -230,7 +243,7 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
           {mempool.length === 0 ? (
             <div className="p-8 text-center space-y-3">
               <p className="text-sm text-slate-600">
-                Mempool is clear. All signed transactions have been settled on-chain.
+                Mempool is clear. All pure-quantum transactions have been mined and settled.
               </p>
               <button
                 type="button"
@@ -267,10 +280,10 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-sm font-mono font-semibold tabular-nums text-slate-900">
-                      {formatSlfa(tx.amount)}
+                      {formatQslf(tx.amount)}
                     </p>
                     <p className="text-xs font-mono tabular-nums text-slate-500">
-                      Fee {tx.fee} SLFA
+                      Fee {tx.fee} QSLF
                     </p>
                   </div>
                 </div>
@@ -294,9 +307,9 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
         <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Recent Finalized Blocks</h2>
+              <h2 className="text-base font-semibold text-slate-900">Recent Mined Blocks</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Each block commits a single recursive STARK + Ed25519 aggregate root
+                Each block commits 1 STARK batch root sealed with SHA3-256 Quantum PoW
               </p>
             </div>
             <button
@@ -324,11 +337,12 @@ export const OverviewPanel: React.FC<OverviewPanelProps> = ({
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Verified</span>
+                      <span>qPoW Verified</span>
                     </span>
                   </div>
                   <p className="text-xs font-mono text-slate-500 truncate">
-                    Root {truncateMiddle(block.batchProof.foldedQuantumStarkRoot, 14, 8)}
+                    Nonce {block.nonce} · {block.hashAttempts.toLocaleString()} hashes · Root{' '}
+                    {truncateMiddle(block.batchProof.foldedQuantumStarkRoot, 10, 6)}
                   </p>
                 </div>
                 <div className="text-right shrink-0">

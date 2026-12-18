@@ -4,11 +4,11 @@ import type {
   ChainSnapshot,
   NetworkNode,
   PublicWalletSummary,
-  SelfaBlock,
-  SelfaTransaction,
+  QselfBlock,
+  QselfTransaction,
   StealthAddressRecord,
   WalletSecurityPolicy,
-} from '../../shared/selfa';
+} from '../../shared/qself';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -22,7 +22,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export const selfaApi = {
+export const qselfApi = {
   getChain: () => request<ChainSnapshot>('/api/chain'),
 
   createWallet: (payload: {
@@ -30,7 +30,7 @@ export const selfaApi = {
     addressType: AddressType;
     fundFromFaucet: boolean;
   }) =>
-    request<{ wallet: PublicWalletSummary; faucetTx?: SelfaTransaction; snapshot: ChainSnapshot }>(
+    request<{ wallet: PublicWalletSummary; faucetTx?: QselfTransaction; snapshot: ChainSnapshot }>(
       '/api/wallets',
       { method: 'POST', body: JSON.stringify(payload) }
     ),
@@ -60,7 +60,7 @@ export const selfaApi = {
     fee: number;
     memo: string;
   }) =>
-    request<{ transaction: SelfaTransaction; snapshot: ChainSnapshot }>('/api/transactions', {
+    request<{ transaction: QselfTransaction; snapshot: ChainSnapshot }>('/api/transactions', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -77,10 +77,10 @@ export const selfaApi = {
       body: JSON.stringify({ tamperTxIndex }),
     }),
 
-  mineBlock: (minerWalletId?: string) =>
-    request<{ block: SelfaBlock; snapshot: ChainSnapshot }>('/api/blocks/mine', {
+  mineBlock: (minerWalletId?: string, difficultyBits?: number) =>
+    request<{ block: QselfBlock; snapshot: ChainSnapshot }>('/api/blocks/mine', {
       method: 'POST',
-      body: JSON.stringify({ minerWalletId }),
+      body: JSON.stringify({ minerWalletId, difficultyBits }),
     }),
 
   toggleNode: (nodeId: string) =>

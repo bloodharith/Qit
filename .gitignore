@@ -6,4 +6,4 @@ coverage/
 *.log
 .env*
 !.env.example
-.selfa-chain.json
+.qself-chain.json
