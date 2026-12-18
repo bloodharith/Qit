@@ -1,0 +1,6 @@
+{
+  "name": "SelfA",
+  "description": "Quantum-resistant & classically hardened cryptocurrency protocol featuring hybrid dual-layer cryptography, rotating stealth addresses, and single-verification batch proofs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
